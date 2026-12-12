@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Hanul Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#1d75bd;--sky:#27a9e1;--ink:#231f20;--mute:#58595b;--line:#c7eafb;--bg:#f1f2f2;--card:#fff;--soft:#eaf6fd;--ok:#047857;--err:#b91c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#f1f2f2;--mute:#b4b7ba;--line:#2c4a5e;--bg:#12181d;--card:#1a232a;--soft:#18303f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Poppins,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.55;padding:16px}
+.wrap{max-width:680px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;margin:4px 0 14px;color:var(--blue);font-weight:700;font-size:18px}
+.brand i{width:10px;height:26px;border-radius:6px;background:linear-gradient(var(--sky),var(--blue));display:inline-block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+h2{margin:0 0 6px;font-size:18px;color:var(--blue)}h3{margin:18px 0 6px;font-size:14px;color:var(--blue);letter-spacing:.3px}
+label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
+label small{font-weight:400;color:var(--mute)}
+input,textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input:focus,textarea:focus{outline:2px solid var(--sky);outline-offset:1px}
+textarea{resize:vertical}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;width:100%;margin-top:10px;color:#fff;background:var(--blue)}
+button.alt{background:#92400e}button.dec{background:#991b1b}button.ghost{background:transparent;color:var(--blue);border:1.5px solid var(--line)}
+button:disabled{opacity:.55;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.chip{font-size:12px;font-weight:500;background:var(--soft);color:var(--blue);border:1px solid var(--line);border-radius:99px;padding:5px 11px;cursor:pointer;width:auto;margin:0;text-align:left}
+.mute{color:var(--mute);font-size:12px}
+.msg{border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px}.msg.ok{background:#ecfdf5;border:1px solid #6ee7b7;color:var(--ok)}.msg.er{background:#fef2f2;border:1px solid #fca5a5;color:var(--err)}
+.pv{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;overflow-x:auto;background:#fff;color:#231f20}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.hide{display:none}.hint{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:12.5px;color:var(--mute)}#key{text-transform:uppercase;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><i></i>Hanul Services · Review</div>
+
+  <div class="card" id="lock">
+    <h2>Enter your key</h2>
+    <div class="mute">Only the Hanul team can open this page.</div>
+    <form id="lockForm" autocomplete="off">
+      <label for="key">Key</label>
+      <input id="key" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PA0000-0000-XX" autofocus>
+      <div class="hint">💡 Hint: your key is the <b>reference number</b> of this request. It is in the email subject and starts with <b>PA</b> (example: PA2026-1211-AB).</div>
+      <button type="submit" id="unlock">Open</button>
+    </form>
+    <div id="lockMsg"></div>
+  </div>
+
+  <div id="main" class="hide"></div>
+</div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyVDi26AI9PpVmm4jm42LYQZmv_6QHP0ySaZe0LTlMQeovo4XOk3LnKvSS8evaM94EW/exec';
+const qs = new URLSearchParams(location.search), REF = qs.get('ref') || '', SIG = qs.get('sig') || '';
+const $ = s => document.querySelector(s), esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+let KEY = '', D = null, busy = false;
+
+async function call(body) {
+  const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
+  return r.json();
+}
+function showMsg(el, cls, t) { el.innerHTML = '<div class="msg ' + cls + '">' + esc(t) + '</div>'; }
+
+async function load(key) {
+  if (!REF || !SIG) { showMsg($('#lockMsg'), 'er', 'This link is incomplete. Please open the link from your email.'); return; }
+  $('#unlock').disabled = true; showMsg($('#lockMsg'), 'ok', 'Checking…');
+  let j; try { j = await call({action: 'review_get', ref: REF, sig: SIG, key}); } catch (e) { j = {ok: false, error: 'Could not reach the server. Check your connection and try again.'}; }
+  $('#unlock').disabled = false;
+  if (!j.ok) { showMsg($('#lockMsg'), 'er', j.error || 'Could not open this request.'); return; }
+  KEY = key; D = j;
+  $('#lock').classList.add('hide'); render();
+}
+$('#lockForm').addEventListener('submit', e => { e.preventDefault(); const k = $('#key').value.trim(); if (k) load(k); });
+
+/* ---- smart notes and reasons ---- */
+function noteSuggestions() {
+  const s = D.signals, auto = [], more = [];
+  if (s.promo) auto.push('Store prices can change at checkout (sales, coupons, stock). If the final amount is different, we will message you first.');
+  if (s.preorder) auto.push('This is a pre-order item. The store ships after its release date, so it may arrive later than usual.');
+  if (s.soldout) auto.push('Some items may be sold out at checkout. We will update you before buying.');
+  if (s.tbc.length) auto.push('The local delivery fee for ' + s.tbc.join(', ') + ' is an estimate. We will confirm the exact amount at checkout.');
+  more.push('Please pay within the validity period to keep this rate.', 'The free-shipping limit of the store was not reached, so the local delivery fee was added.', 'Other items in your request can be checked out separately. Please send a new request for them.', 'Thank you for your patience.');
+  return {auto, more};
+}
+function reasonSuggestions() {
+  const s = D.signals, info = [], dec = [];
+  s.noLink.forEach(i => info.push('Please send the exact product link for item #' + i.n + ' (' + i.name + ').'));
+  s.manual.filter(i => !s.noLink.some(x => x.n === i.n)).forEach(i => info.push('Please confirm the exact page and price for item #' + i.n + ' (' + i.name + ').'));
+  info.push('Please tell us the option / version / member you want for each item.', 'The link does not open for us. Please resend it or send a screenshot of the item page.', 'Please confirm the quantity you want for each item.', 'Please confirm your delivery address and mobile number.');
+  dec.push('Sorry, this item cannot be bought or shipped (restricted or prohibited item).', 'The item is sold out or no longer available at the store.', 'We only buy from Korean and Thai stores. This store is not supported.', 'We cannot verify this seller or listing, so for your safety we cannot proceed.');
+  return {info, dec};
+}
+const chipsHtml = (arr, target) => arr.map((t, i) => '<button type="button" class="chip" data-t="' + target + '" data-i="' + i + '">' + esc(t.length > 70 ? t.slice(0, 68) + '…' : t) + '</button>').join('');
+
+function render() {
+  const d = D, ns = noteSuggestions(), rs = reasonSuggestions(); d._ns = ns; d._rs = rs;
+  const items = d.items.map(i => '<label>#' + i.n + ' ' + esc(i.name) + (i.option ? ' (' + esc(i.option) + ')' : '') + ' × ' + i.qty + ' <small>· price per item (' + i.cur + ')</small></label><input data-pr="' + i.n + '" value="' + esc(i.price) + '" inputmode="decimal">').join('');
+  const groups = d.groups.map(g => '<label>Local delivery: ' + esc(g.label) + ' <small>(' + g.cur + ')' + (g.tbc ? ' · <span style="color:#b45309">customer was not sure, please confirm</span>' : '') + '</small></label><input data-dl="' + esc(g.g) + '" value="' + esc(g.value) + '" inputmode="decimal">').join('');
+  $('#main').innerHTML =
+    '<div class="card"><h2>' + esc(d.ref) + '</h2><div><b>' + esc(d.customerName) + '</b> · ' + esc(d.email) + '<br><span class="mute">' + esc(d.serviceType) + '</span></div>' +
+    '<h3>SIGNALS</h3>' + d.flagsHtml + '</div>' +
+    '<div class="card"><h3 style="margin-top:0">CHECK AND EDIT (OPTIONAL)</h3><div class="mute">Change a price or a delivery fee if it is wrong. The quotation is recalculated when you send.</div>' + items + groups +
+    (d.hasK ? '<label>Rate to apply <small>(' + (d.th ? 'THB per 1 PHP' : 'PHP per 1 KRW') + ')</small></label><input id="rate" value="' + esc(d.rate) + '" inputmode="decimal"><div class="mute">' + esc(d.rateHint) + '</div>' : '') +
+    (d.hasU ? '<label>USD rate to apply <small>(PHP per 1 USD)</small></label><input id="usdrate" value="' + esc(Number(d.usdRate).toFixed(4)) + '" inputmode="decimal">' : '') + '</div>' +
+    '<div class="card"><h3 style="margin-top:0">QUOTATION</h3><label>Note for the customer <small>(optional, shown in the quotation)</small></label><textarea id="note" rows="6">' + esc(ns.auto.join(' ')) + '</textarea>' +
+    '<div class="chips">' + chipsHtml(ns.more, 'note') + '</div>' +
+    '<button type="button" id="bQuote">Send quotation to my Gmail</button><div class="mute" style="margin-top:6px">It goes to your Gmail first. Edit it, then forward it from your business email.</div></div>' +
+    '<div class="card"><h3 style="margin-top:0">CANNOT QUOTE YET?</h3><label>Reason for the customer <small>(required for the two buttons below)</small></label><textarea id="reason" rows="4" placeholder="Tap a suggestion below, then edit">' + esc(rs.info.length ? rs.info[0] : '') + '</textarea>' +
+    '<div class="mute" style="margin-top:6px">Ask for information</div><div class="chips">' + chipsHtml(rs.info, 'info') + '</div><div class="mute" style="margin-top:6px">Decline</div><div class="chips">' + chipsHtml(rs.dec, 'dec') + '</div>' +
+    '<button type="button" class="ghost" id="bClear">Clear reason</button>' +
+    '<button type="button" class="alt" id="bInfo">Draft: ask the customer for more information</button><button type="button" class="dec" id="bDec">Draft: decline this request</button>' +
+    '<div class="mute" style="margin-top:6px">Both drafts go to your Gmail first.</div></div>' +
+    '<div id="res"></div>' +
+    '<div class="card"><h3 style="margin-top:0">PREVIEW</h3><div class="pv">' + d.previewHtml + '</div></div>';
+  $('#main').classList.remove('hide');
+  $('#main').addEventListener('click', onClick);
+}
+function addTo(id, text) { const t = $(id); t.value = t.value.trim() ? t.value.trim() + (/[.!?]$/.test(t.value.trim()) ? ' ' : '. ') + text : text; t.focus(); }
+function onClick(e) {
+  const c = e.target.closest('.chip'); if (c) { const arr = c.dataset.t === 'note' ? D._ns.more : c.dataset.t === 'info' ? D._rs.info : D._rs.dec; addTo(c.dataset.t === 'note' ? '#note' : '#reason', arr[+c.dataset.i]); return; }
+  const id = e.target.id;
+  if (id === 'bClear') { $('#reason').value = ''; return; }
+  if (id === 'bQuote') send('quote'); else if (id === 'bInfo') send('info'); else if (id === 'bDec') send('decline');
+}
+async function send(mode) {
+  if (busy) return;
+  const reason = $('#reason').value.trim();
+  if (mode !== 'quote' && reason.length < 3) { showMsg($('#res'), 'er', 'Please type or pick a reason first.'); return; }
+  const prices = {}, delivs = {};
+  document.querySelectorAll('[data-pr]').forEach(i => { prices[i.dataset.pr] = i.value; });
+  document.querySelectorAll('[data-dl]').forEach(i => { delivs[i.dataset.dl] = i.value; });
+  busy = true; document.querySelectorAll('#main button').forEach(b => { b.disabled = true; }); showMsg($('#res'), 'ok', 'Sending…');
+  let j; try { j = await call({action: 'review_do', ref: REF, sig: SIG, key: KEY, mode, note: $('#note').value, reason, prices, delivs, rate: $('#rate') ? $('#rate').value : '', usdrate: $('#usdrate') ? $('#usdrate').value : ''}); } catch (e) { j = {ok: false, error: 'Could not reach the server. Please try again (check your Gmail first, it may have gone through).'}; }
+  busy = false; document.querySelectorAll('#main button').forEach(b => { b.disabled = false; });
+  showMsg($('#res'), j.ok ? 'ok' : 'er', j.ok ? '✓ ' + j.message : (j.error || 'Something went wrong.'));
+  $('#res').scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+</script>
+</body>
+</html>
