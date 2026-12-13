@@ -100,7 +100,7 @@ function render() {
   const items = d.items.map(i => '<label>#' + i.n + ' ' + esc(i.name) + (i.option ? ' (' + esc(i.option) + ')' : '') + ' × ' + i.qty + ' <small>· price per item (' + i.cur + ')</small></label><input data-pr="' + i.n + '" value="' + esc(i.price) + '" inputmode="decimal">').join('');
   const groups = d.groups.map(g => '<label>Local delivery: ' + esc(g.label) + ' <small>(' + g.cur + ')' + (g.tbc ? ' · <span style="color:#b45309">customer was not sure, please confirm</span>' : '') + '</small></label><input data-dl="' + esc(g.g) + '" value="' + esc(g.value) + '" inputmode="decimal">').join('');
   $('#main').innerHTML =
-    '<div class="card"><h2>' + esc(d.ref) + '</h2><div><b>' + esc(d.customerName) + '</b> · ' + esc(d.email) + '<br><span class="mute">' + esc(d.serviceType) + '</span></div>' +
+    '<div class="card"><h2>' + esc(d.ref) + '</h2><div><b>' + esc(d.customerName) + '</b> · ' + esc(d.email) + '<br><span class="mute">' + esc(d.serviceType) + '</span><br><span class="mute">Submitted ' + esc(d.submitted) + ' (Manila) · valid until <b style="color:' + (d.expired ? '#b91c1c' : 'inherit') + '">' + esc(d.valid) + '</b>' + (d.expired ? ' · <b style="color:#b91c1c">EXPIRED: rates may need a re-quote</b>' : '') + '</span></div>' +
     '<h3>SIGNALS</h3>' + d.flagsHtml + '</div>' +
     '<div class="card"><h3 style="margin-top:0">CHECK AND EDIT (OPTIONAL)</h3><div class="mute">Change a price or a delivery fee if it is wrong. The quotation is recalculated when you send.</div>' + items + groups +
     (d.hasK ? '<label>Rate to apply <small>(' + (d.th ? 'THB per 1 PHP' : 'PHP per 1 KRW') + ')</small></label><input id="rate" value="' + esc(d.rate) + '" inputmode="decimal"><div class="mute">' + esc(d.rateHint) + '</div>' : '') +
@@ -125,6 +125,15 @@ function onClick(e) {
   if (id === 'bClear') { $('#reason').value = ''; return; }
   if (id === 'bQuote') send('quote'); else if (id === 'bInfo') send('info'); else if (id === 'bDec') send('decline');
 }
+let LAST_HTML = '';
+async function copyRich() {
+  const html = LAST_HTML, plain = html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<br\s*\/?>|<\/p>|<\/tr>|<\/h\d>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n\s*\n+/g, '\n').trim();
+  let ok = false;
+  try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([plain], {type: 'text/plain'})})]); ok = true; } catch (e) {
+    try { const d = document.createElement('div'); d.contentEditable = 'true'; d.style.cssText = 'position:fixed;left:-9999px;top:0'; d.innerHTML = html; document.body.appendChild(d); const r = document.createRange(); r.selectNodeContents(d); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); ok = document.execCommand('copy'); sl.removeAllRanges(); d.remove(); } catch (e2) { ok = false; }
+  }
+  $('#copyMsg').textContent = ok ? 'Copied. Paste it into your email now.' : 'Could not copy here. Forward the email that was sent to your Gmail instead.';
+}
 async function send(mode) {
   if (busy) return;
   const reason = $('#reason').value.trim();
@@ -136,6 +145,7 @@ async function send(mode) {
   let j; try { j = await call({action: 'review_do', ref: REF, sig: SIG, key: KEY, mode, note: $('#note').value, reason, prices, delivs, rate: $('#rate') ? $('#rate').value : '', usdrate: $('#usdrate') ? $('#usdrate').value : ''}); } catch (e) { j = {ok: false, error: 'Could not reach the server. Please try again (check your Gmail first, it may have gone through).'}; }
   busy = false; document.querySelectorAll('#main button').forEach(b => { b.disabled = false; });
   showMsg($('#res'), j.ok ? 'ok' : 'er', j.ok ? '✓ ' + j.message : (j.error || 'Something went wrong.'));
+  if (j.ok && j.html) { LAST_HTML = j.html; const b = document.createElement('button'); b.type = 'button'; b.className = 'alt'; b.id = 'bCopy'; b.textContent = 'Copy the formatted quotation'; b.onclick = copyRich; $('#res').appendChild(b); const m = document.createElement('div'); m.className = 'mute'; m.id = 'copyMsg'; m.style.marginTop = '6px'; m.textContent = 'Then paste it into your email. If the colours do not paste, forward the email that was sent to your Gmail instead.'; $('#res').appendChild(m); }
   $('#res').scrollIntoView({behavior: 'smooth', block: 'center'});
 }
 </script>
