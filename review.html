@@ -106,7 +106,8 @@ function render() {
     '<div id="boxU"><label>USD rate to apply <small>(PHP per 1 USD)</small></label><input id="usdrate" value="' + esc(d.usdRate ? Number(d.usdRate).toFixed(4) : '') + '" inputmode="decimal"></div><div class="mute" id="curNote"></div></div>' +
     '<div class="card"><h3 style="margin-top:0">QUOTATION</h3><label>Note for the customer <small>(optional, shown in the quotation)</small></label><textarea id="note" rows="6">' + esc(ns.auto.join(' ')) + '</textarea>' +
     '<div class="chips">' + chipsHtml(ns.more, 'note') + '</div>' +
-    '<button type="button" id="bQuote">Send quotation to my Gmail</button><div class="mute" style="margin-top:6px">It goes to your Gmail first. Edit it, then forward it from your business email.</div></div>' +
+    '<button type="button" id="bQuote">Send quotation to my Gmail</button><div class="mute" style="margin-top:6px">It goes to your Gmail first. Edit it, then forward it from your business email.</div>' +
+    '<button type="button" class="alt" id="bCopy" style="margin-top:12px">Copy the formatted quotation</button><div class="mute" id="copyMsg" style="margin-top:6px">Or copy it and paste it straight into your email. Copying turns off the Gmail button above, so it is not sent twice.</div></div>' +
     '<div class="card"><h3 style="margin-top:0">CANNOT QUOTE YET?</h3><label>Reason for the customer <small>(required for the two buttons below)</small></label><textarea id="reason" rows="4" placeholder="Tap a suggestion below, then edit">' + esc(rs.info.length ? rs.info[0] : '') + '</textarea>' +
     '<div class="mute" style="margin-top:6px">Ask for information</div><div class="chips">' + chipsHtml(rs.info, 'info') + '</div><div class="mute" style="margin-top:6px">Decline</div><div class="chips">' + chipsHtml(rs.dec, 'dec') + '</div>' +
     '<button type="button" class="ghost" id="bClear">Clear reason</button>' +
@@ -131,16 +132,17 @@ function onClick(e) {
   const c = e.target.closest('.chip'); if (c) { const arr = c.dataset.t === 'note' ? D._ns.more : c.dataset.t === 'info' ? D._rs.info : D._rs.dec; addTo(c.dataset.t === 'note' ? '#note' : '#reason', arr[+c.dataset.i]); return; }
   const id = e.target.id;
   if (id === 'bClear') { $('#reason').value = ''; return; }
-  if (id === 'bQuote') send('quote'); else if (id === 'bInfo') send('info'); else if (id === 'bDec') send('decline');
+  if (id === 'bQuote') send('quote'); else if (id === 'bCopy') send('copy'); else if (id === 'bInfo') send('info'); else if (id === 'bDec') send('decline');
 }
-let LAST_HTML = '', LAST_SUBJ = '';
+let LAST_HTML = '', LAST_SUBJ = '', COPIED = false;
 async function copyRich() {
   const subj = LAST_SUBJ ? 'Subject: ' + LAST_SUBJ : '', html = (subj ? '<p style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#231f20"><b>Subject:</b> ' + esc(LAST_SUBJ) + '</p>' : '') + LAST_HTML, plain = (subj ? subj + '\n\n' : '') + LAST_HTML.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<br\s*\/?>|<\/p>|<\/tr>|<\/h\d>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n\s*\n+/g, '\n').trim();
   let ok = false;
   try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([plain], {type: 'text/plain'})})]); ok = true; } catch (e) {
     try { const d = document.createElement('div'); d.contentEditable = 'true'; d.style.cssText = 'position:fixed;left:-9999px;top:0'; d.innerHTML = html; document.body.appendChild(d); const r = document.createRange(); r.selectNodeContents(d); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); ok = document.execCommand('copy'); sl.removeAllRanges(); d.remove(); } catch (e2) { ok = false; }
   }
-  $('#copyMsg').textContent = ok ? 'Copied. Paste it into your email now.' : 'Could not copy here. Forward the email that was sent to your Gmail instead.';
+  $('#copyMsg').textContent = ok ? 'Copied. Paste it into your email now. The Gmail button is turned off (reload this page to turn it back on).' : 'Could not copy here. Use the Send quotation to my Gmail button instead.';
+  return ok;
 }
 async function send(mode) {
   if (busy) return;
@@ -150,11 +152,14 @@ async function send(mode) {
   document.querySelectorAll('[data-pr]').forEach(i => { prices[i.dataset.pr] = i.value; });
   document.querySelectorAll('[data-dl]').forEach(i => { delivs[i.dataset.dl] = i.value; });
   const curs = {}; document.querySelectorAll('[data-cg]').forEach(i => { curs[i.dataset.cg] = i.value; });
-  busy = true; document.querySelectorAll('#main button').forEach(b => { b.disabled = true; }); showMsg($('#res'), 'ok', 'Sending…');
+  busy = true; document.querySelectorAll('#main button').forEach(b => { b.disabled = true; }); showMsg($('#res'), 'ok', mode === 'copy' ? 'Preparing the quotation…' : 'Sending…');
   let j; try { j = await call({action: 'review_do', ref: REF, sig: SIG, key: KEY, mode, note: $('#note').value, reason, prices, delivs, curs, rate: $('#rate') ? $('#rate').value : '', usdrate: $('#usdrate') ? $('#usdrate').value : ''}); } catch (e) { j = {ok: false, error: 'Could not reach the server. Please try again (check your Gmail first, it may have gone through).'}; }
   busy = false; document.querySelectorAll('#main button').forEach(b => { b.disabled = false; });
-  showMsg($('#res'), j.ok ? 'ok' : 'er', j.ok ? '✓ ' + j.message : (j.error || 'Something went wrong.'));
-  if (j.ok && j.html) { LAST_HTML = j.html; LAST_SUBJ = j.subject || ''; const b = document.createElement('button'); b.type = 'button'; b.className = 'alt'; b.id = 'bCopy'; b.textContent = 'Copy the formatted quotation'; b.onclick = copyRich; $('#res').appendChild(b); const m = document.createElement('div'); m.className = 'mute'; m.id = 'copyMsg'; m.style.marginTop = '6px'; m.textContent = 'Then paste it into your email. If the colours do not paste, forward the email that was sent to your Gmail instead.'; $('#res').appendChild(m); }
+  if (mode === 'copy') {
+    if (j.ok && j.html) { LAST_HTML = j.html; LAST_SUBJ = j.subject || ''; showMsg($('#res'), 'ok', ''); $('#res').innerHTML = ''; if (await copyRich()) { COPIED = true; } }
+    else showMsg($('#res'), 'er', j.error || 'Something went wrong.');
+  } else showMsg($('#res'), j.ok ? 'ok' : 'er', j.ok ? '✓ ' + j.message : (j.error || 'Something went wrong.'));
+  if (COPIED) $('#bQuote').disabled = true;
   $('#res').scrollIntoView({behavior: 'smooth', block: 'center'});
 }
 </script>
